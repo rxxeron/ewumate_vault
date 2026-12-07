@@ -371,6 +371,7 @@ export const App: React.FC = () => {
         onNavigate={setCurrentView}
         onOpenMyProfile={() => {
           if (user) {
+            if (isLoading) return; // key mode (hashed or raw id) is known only once materials load
             handleOpenContributorFromCard(contributorKey(user.id), user.user_metadata?.full_name || user.email?.split('@')[0] || 'My Profile');
           }
         }}
@@ -856,6 +857,7 @@ export const App: React.FC = () => {
         user={user}
         onOpenMyProfile={() => {
           if (user) {
+            if (isLoading) return; // key mode (hashed or raw id) is known only once materials load
             handleOpenContributorFromCard(contributorKey(user.id), user.user_metadata?.full_name || user.email?.split('@')[0] || 'My Profile');
           }
         }}
