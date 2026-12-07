@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from './lib/supabase';
+import { md5 } from 'js-md5';
 import type { User } from '@supabase/supabase-js';
 import type { StudyMaterial, Contributor } from './types';
 import { getCategoryMeta, normalizeFileType, validateAllowedEmail } from './types';
@@ -32,6 +33,10 @@ const ITEMS_PER_PAGE = 24;
 export const App: React.FC = () => {
   const [user, setUser] = useState<User | null>(null);
   const [materials, setMaterials] = useState<StudyMaterial[]>([]);
+  // True once the view gives uploader_key (md5 of the uploader id) instead of the id.
+  const [materialsUseKey, setMaterialsUseKey] = useState(false);
+  // The contributor key the loaded materials use for a given auth user id.
+  const contributorKey = (userId: string) => (materialsUseKey ? md5(userId) : userId);
   const [isLoading, setIsLoading] = useState(true);
 
   // Active page view: 'archive' or 'contributors'
@@ -143,7 +148,11 @@ export const App: React.FC = () => {
         }
       }
 
-      setMaterials(allData as StudyMaterial[]);
+      // The public view gives uploader_key (a hash of the uploader's id) instead of
+      // the id itself. The rest of the site only needs a stable per-contributor
+      // key, so it keeps using uploader_id for it.
+      setMaterialsUseKey(allData.some((m) => m.uploader_key != null));
+      setMaterials(allData.map((m) => ({ ...m, uploader_id: m.uploader_key ?? m.uploader_id })) as StudyMaterial[]);
     } catch (err) {
       console.error('Error loading materials:', err);
     } finally {
@@ -223,6 +232,7 @@ export const App: React.FC = () => {
         const lowerName = data.name.toLowerCase();
         const isAdmin = 
           uploader_id === 'bd73b4d7-d922-458f-a52c-40e30e148bf4' ||
+          uploader_id === '25ed4091860195576940093e5611f22f' || // md5 of the admin id (uploader_key)
           lowerName.includes('rakibul hasan') ||
           lowerName.includes('rxxeron');
         return !isAdmin;
@@ -334,7 +344,7 @@ export const App: React.FC = () => {
       profileData?.full_name || 
       fallbackName || 
       sample?.uploader_name || 
-      (user?.id === uploaderId ? (user.user_metadata?.full_name || user.user_metadata?.fullName || user.email?.split('@')[0]) : null) ||
+      (user && contributorKey(user.id) === uploaderId ? (user.user_metadata?.full_name || user.user_metadata?.fullName || user.email?.split('@')[0]) : null) ||
       'EWU Student';
 
     setSelectedContributor({
@@ -361,7 +371,8 @@ export const App: React.FC = () => {
         onNavigate={setCurrentView}
         onOpenMyProfile={() => {
           if (user) {
-            handleOpenContributorFromCard(user.id, user.user_metadata?.full_name || user.email?.split('@')[0] || 'My Profile');
+            if (isLoading) return; // key mode (hashed or raw id) is known only once materials load
+            handleOpenContributorFromCard(contributorKey(user.id), user.user_metadata?.full_name || user.email?.split('@')[0] || 'My Profile');
           }
         }}
         onOpenUpload={() => setIsUploadOpen(true)}
@@ -846,7 +857,8 @@ export const App: React.FC = () => {
         user={user}
         onOpenMyProfile={() => {
           if (user) {
-            handleOpenContributorFromCard(user.id, user.user_metadata?.full_name || user.email?.split('@')[0] || 'My Profile');
+            if (isLoading) return; // key mode (hashed or raw id) is known only once materials load
+            handleOpenContributorFromCard(contributorKey(user.id), user.user_metadata?.full_name || user.email?.split('@')[0] || 'My Profile');
           }
         }}
         onOpenAuth={() => setIsAuthOpen(true)}
