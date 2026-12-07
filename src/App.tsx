@@ -143,7 +143,10 @@ export const App: React.FC = () => {
         }
       }
 
-      setMaterials(allData as StudyMaterial[]);
+      // The public view gives uploader_key (a hash of the uploader's id) instead of
+      // the id itself. The rest of the site only needs a stable per-contributor
+      // key, so it keeps using uploader_id for it.
+      setMaterials(allData.map((m) => ({ ...m, uploader_id: m.uploader_key ?? m.uploader_id })) as StudyMaterial[]);
     } catch (err) {
       console.error('Error loading materials:', err);
     } finally {

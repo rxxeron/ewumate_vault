@@ -2,7 +2,9 @@ export type MaterialType = string;
 
 export interface StudyMaterial {
   id: string;
+  /** In materials read from public_study_materials: an opaque contributor key, not the user id. */
   uploader_id?: string;
+  uploader_key?: string;
   uploader_name?: string;
   uploader_student_id?: string;
   uploader_department?: string;
