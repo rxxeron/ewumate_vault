@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { supabase } from './lib/supabase';
+import { loadMaterials } from './lib/materials';
 import { md5 } from 'js-md5';
 import type { User } from '@supabase/supabase-js';
 import type { StudyMaterial, Contributor } from './types';
@@ -123,36 +124,9 @@ export const App: React.FC = () => {
   const fetchMaterials = async () => {
     setIsLoading(true);
     try {
-      let allData: any[] = [];
-      let from = 0;
-      const step = 1000;
-      let hasMore = true;
-
-      while (hasMore) {
-        const { data, error } = await supabase
-          .from('public_study_materials')
-          .select('*')
-          .order('created_at', { ascending: false })
-          .range(from, from + step - 1);
-
-        if (error) throw error;
-        if (data && data.length > 0) {
-          allData = allData.concat(data);
-          if (data.length < step) {
-            hasMore = false;
-          } else {
-            from += step;
-          }
-        } else {
-          hasMore = false;
-        }
-      }
-
-      // The public view gives uploader_key (a hash of the uploader's id) instead of
-      // the id itself. The rest of the site only needs a stable per-contributor
-      // key, so it keeps using uploader_id for it.
-      setMaterialsUseKey(allData.some((m) => m.uploader_key != null));
-      setMaterials(allData.map((m) => ({ ...m, uploader_id: m.uploader_key ?? m.uploader_id })) as StudyMaterial[]);
+      const rows = await loadMaterials();
+      setMaterialsUseKey(rows.some((m) => m.uploader_key != null));
+      setMaterials(rows);
     } catch (err) {
       console.error('Error loading materials:', err);
     } finally {
